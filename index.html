@@ -86,6 +86,11 @@
     font-size: 80vmin;
     line-height: 1;
   }
+  #letter, #hint { display: block; }
+  /* ヒントの場所を先に空けておき、表示したときに文字が動かないようにする */
+  #hint { height: 1em; font-size: 28vmin; }
+  #card:not(.romaji) #hint { display: none; }
+  #card.romaji #letter { font-size: 44vmin; line-height: 1.2; }
   #back {
     position: fixed;
     top: calc(10px + env(safe-area-inset-top));
@@ -104,6 +109,11 @@
 <main id="settings">
   <h1>ひらがなカード</h1>
   <fieldset>
+    <legend>もじ</legend>
+    <label><input type="radio" name="script" value="hiragana" checked>ひらがな</label>
+    <label><input type="radio" name="script" value="romaji">ローマじ</label>
+  </fieldset>
+  <fieldset>
     <legend>だしかた</legend>
     <label><input type="radio" name="order" value="sequential" checked>じゅんばん</label>
     <label><input type="radio" name="order" value="random">ばらばら</label>
@@ -112,7 +122,7 @@
 </main>
 
 <main id="play" hidden>
-  <button id="card" type="button" aria-live="polite"></button>
+  <button id="card" type="button" aria-live="polite"><span id="letter"></span><span id="hint"></span></button>
   <button id="back" type="button">せってい</button>
 </main>
 
@@ -121,11 +131,23 @@
 
   const LETTERS = [..."あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん"];
 
+  // LETTERS と同じ順に並べる(表記は SPEC.md の「ローマ字の表記」)
+  const ROMAJI = (
+    "a i u e o ka ki ku ke ko sa shi su se so ta chi tsu te to " +
+    "na ni nu ne no ha hi fu he ho ma mi mu me mo ya yu yo " +
+    "ra ri ru re ro wa (o) n"
+  ).split(" ");
+  const HINT_DELAY_MS = 2000;
+
   const settings = document.getElementById("settings");
   const play = document.getElementById("play");
   const card = document.getElementById("card");
+  const letter = document.getElementById("letter");
+  const hint = document.getElementById("hint");
 
+  let script = "hiragana";
   let order = "sequential";
+  let hintTimer = 0;
   let deck = [];
   let position = 0;
 
@@ -147,10 +169,20 @@
   }
 
   function show() {
-    card.textContent = deck[position];
+    const current = deck[position];
+    clearTimeout(hintTimer);
+    hint.textContent = "";
+    if (script === "hiragana") {
+      letter.textContent = current;
+      return;
+    }
+    letter.textContent = ROMAJI[LETTERS.indexOf(current)];
+    hintTimer = setTimeout(() => { hint.textContent = current; }, HINT_DELAY_MS);
   }
 
   document.getElementById("start").addEventListener("click", () => {
+    script = document.querySelector('input[name="script"]:checked').value;
+    card.classList.toggle("romaji", script === "romaji");
     order = document.querySelector('input[name="order"]:checked').value;
     deck = newDeck();
     position = 0;
@@ -170,6 +202,7 @@
   });
 
   document.getElementById("back").addEventListener("click", () => {
+    clearTimeout(hintTimer);
     play.hidden = true;
     settings.hidden = false;
   });
